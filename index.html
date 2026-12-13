@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>拓撲曲面 Topology Surfaces｜莫比烏斯帶、克萊因瓶、Boy 曲面</title>
+<meta name="description" content="參數化 3D 曲面互動探索：莫比烏斯帶、克萊因瓶、環面、球面與 Boy 曲面，含螞蟻走單側面示範。">
+<style>
+:root{--bg:#140f1e;--card:#201833;--ink:#f2ecff;--mut:#ab9cc9;--acc:#c792ff;--acc2:#ffb454;--line:#3a2d5c}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+header{padding:20px 16px 4px;max-width:980px;margin:auto}h1{margin:0;font-size:1.65rem}.sub{color:var(--mut);margin:.35em 0}
+main{max-width:980px;margin:auto;padding:12px 16px 28px;display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+canvas{width:100%;height:auto;display:block;background:#0d0a17;border-radius:10px;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.grid{display:grid;grid-template-columns:1fr;gap:8px 18px}@media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+label{display:block;font-size:.92rem;color:var(--mut)}label b{color:var(--ink);float:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
+button{background:#171126;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:9px 12px;font-size:.95rem;min-height:42px;cursor:pointer}
+button.on{background:var(--acc);color:#1d0f33;border-color:var(--acc);font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.facts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}@media(min-width:640px){.facts{grid-template-columns:repeat(4,1fr)}}
+.fact{background:#171126;border:1px solid var(--line);border-radius:10px;padding:10px}.fact small{color:var(--mut);display:block}.fact span{font-weight:700}
+footer{max-width:980px;margin:auto;padding:0 16px 34px;color:var(--mut);font-size:.85rem}
+h2{margin-top:0}code{color:var(--acc2)}
+</style>
+</head>
+<body>
+<header>
+<h1>🌀 拓撲曲面</h1>
+<p class="sub">拖曳旋轉這些不可能的形狀：只有一面的帶子、沒有內外的瓶子、以及實射影平面的沉浸。</p>
+</header>
+<main>
+<section class="card">
+<div class="row" role="group" aria-label="選擇曲面" style="margin-bottom:10px">
+<button data-surf="mobius" class="surf on">莫比烏斯帶</button>
+<button data-surf="klein" class="surf">克萊因瓶</button>
+<button data-surf="torus" class="surf">環面 Torus</button>
+<button data-surf="sphere" class="surf">球面</button>
+<button data-surf="boy" class="surf">Boy 曲面</button>
+</div>
+<canvas id="cv" width="920" height="560" aria-label="拓撲曲面 3D 預覽"></canvas>
+<div class="row" style="margin-top:10px">
+<button id="wireBtn">🕸 線框模式</button>
+<button id="spinBtn">🔄 自動旋轉</button>
+<button id="antBtn">🐜 放螞蟻上莫比烏斯帶</button>
+<label style="display:flex;gap:6px;align-items:center;color:var(--mut)"><input type="checkbox" id="checker" checked style="width:20px;height:20px"> 棋盤格紋理（看翻面）</label>
+</div>
+<p class="sub" id="antMsg" aria-live="polite">提示：拖曳畫布旋轉視角；滾輪／雙指縮放。</p>
+</section>
+
+<section class="card">
+<h2 id="factTitle">莫比烏斯帶 Möbius Strip</h2>
+<p id="factDesc"></p>
+<div class="facts">
+<div class="fact"><small>可定向（雙側）？</small><span id="fOrient">–</span></div>
+<div class="fact"><small>邊界</small><span id="fBoundary">–</span></div>
+<div class="fact"><small>歐拉示性數 χ</small><span id="fEuler">–</span></div>
+<div class="fact"><small>虧格 / 類型</small><span id="fGenus">–</span></div>
+</div>
+<p class="sub mono" id="paramEq" style="font-family:ui-monospace,monospace"></p>
+</section>
+
+<section class="card">
+<h2>參數控制</h2>
+<div class="grid">
+<label>u 方向解析度<b id="vNu"></b><input type="range" id="nu" min="8" max="96" step="2" value="64"></label>
+<label>v 方向解析度<b id="vNv"></b><input type="range" id="nv" min="4" max="48" step="1" value="16"></label>
+<label>縮放<b id="vZoom"></b><input type="range" id="zoom" min="50" max="180" step="5" value="100"></label>
+<label>螞蟻速度（圈/秒）<b id="vAntSpeed"></b><input type="range" id="antSpeed" min="1" max="20" step="1" value="6"></label>
+</div>
+</section>
+
+<section class="card">
+<h2>怎麼讀這些曲面？</h2>
+<ul>
+<li><b>莫比烏斯帶</b>：把紙條扭轉半圈再黏起來。只有一面、一條邊——螞蟻走一圈回來會「上下顛倒」，走兩圈才復原。</li>
+<li><b>克萊因瓶</b>：莫比烏斯帶的封閉版。沒有內外之分；在三維只能「沉浸」（自我相交），真正嵌入需要四維。</li>
+<li><b>Boy 曲面</b>：實射影平面 ℝP² 在三維的沉浸，由 Werner Boy 於 1901 年發現；此處用 Bryant–Kusner 參數化近似繪製。</li>
+<li><b>環面 vs 球面</b>：χ 分別為 0 與 2——拓撲學家用這個數分辨它們（咖啡杯 ≃ 甜甜圈）。</li>
+</ul>
+</section>
+</main>
+<footer>
+<p>免責聲明：本頁為教育用途的視覺化；克萊因瓶與 Boy 曲面在三維空間中為沉浸（immersion）而非嵌入，圖中自我相交為數學上必然。Boy 曲面採 Bryant–Kusner 參數化近似。所有計算皆在本機瀏覽器完成，不蒐集任何資料。</p>
+</footer>
+<script>
+(function(){
+"use strict";
+var TAU=Math.PI*2;
+/* ---------- 參數曲面（可測試） ---------- */
+// 各曲面參數域：u∈[u0,u1], v∈[v0,v1]
+var SURFACES={
+  sphere:{name:"球面 Sphere",u:[0,TAU],v:[0,Math.PI],
+    orientable:true,boundary:"無",euler:2,genus:"虧格 0",
+    desc:"最乖的曲面：可定向、無邊界。任何閉曲線都能收縮成一點（單連通）。高斯曲率處處為正。",
+    eq:"x=R sin v cos u, y=R sin v sin u, z=R cos v"},
+  torus:{name:"環面 Torus",u:[0,TAU],v:[0,TAU],
+    orientable:true,boundary:"無",euler:0,genus:"虧格 1（一個洞）",
+    desc:"甜甜圈的表面。可定向、無邊界，但有兩種本質不同的圈：繞洞的與穿洞的。外側曲率為正、內側為負，總和為零（Gauss–Bonnet）。",
+    eq:"x=(R+r cos v)cos u, y=(R+r cos v)sin u, z=r sin v"},
+  mobius:{name:"莫比烏斯帶 Möbius Strip",u:[0,TAU],v:[-0.55,0.55],
+    orientable:false,boundary:"1 條邊界圈",euler:0,genus:"不可定向，1 條邊界",
+    desc:"只有一個面、一條邊！沿中心線走一圈，法向量會反向——「正面」和「背面」原來是同一面。放隻螞蟻上去驗證：走一圈後牠在帶子的另一側，走兩圈才回到原位。",
+    eq:"x=(R+v cos(u/2))cos u, y=(R+v cos(u/2))sin u, z=v sin(u/2)"},
+  klein:{name:"克萊因瓶 Klein Bottle",u:[0,TAU],v:[0,TAU],
+    orientable:false,boundary:"無（封閉）",euler:0,genus:"不可定向虧格 2",
+    desc:"沒有內外、沒有邊界的封閉曲面。瓶頸穿過瓶身與底部相連——在三維中必然自我相交（沉浸），在四維才能真正嵌入。沿它切開會得到兩條莫比烏斯帶。",
+    eq:"x=(a+cos(u/2)sin v−sin(u/2)sin2v)cos u, …（8 字形沉浸）"},
+  boy:{name:"Boy 曲面 Boy Surface",u:[0,TAU],v:[0,1],
+    orientable:false,boundary:"無（封閉）",euler:1,genus:"ℝP² 沉浸",
+    desc:"實射影平面 ℝP² 在三維空間的沉浸（1901 年 Werner Boy 發現）。把球面對蹠點黏合就得到它；三重對稱是它的招牌。此處以 Bryant–Kusner 參數化（複變函數）近似繪製，參數域為單位圓盤。",
+    eq:"Bryant–Kusner: w=re^{iu}, g(w) → P=g/|g|²（近似）"}
+};
+function surfacePoint(name,u,v){
+  var x,y,z;
+  if(name==="sphere"){
+    var R=1.45;
+    x=R*Math.sin(v)*Math.cos(u);y=R*Math.sin(v)*Math.sin(u);z=R*Math.cos(v);
+  }else if(name==="torus"){
+    var R2=1.22,r=0.5;
+    x=(R2+r*Math.cos(v))*Math.cos(u);y=(R2+r*Math.cos(v))*Math.sin(u);z=r*Math.sin(v);
+  }else if(name==="mobius"){
+    var R3=1.35,c=Math.cos(u/2);
+    x=(R3+v*c)*Math.cos(u);y=(R3+v*c)*Math.sin(u);z=v*Math.sin(u/2);
+  }else if(name==="klein"){
+    var a=2.1,cu=Math.cos(u/2),su=Math.sin(u/2);
+    var rad=a+cu*Math.sin(v)-su*Math.sin(2*v);
+    x=rad*Math.cos(u)*0.62;y=rad*Math.sin(u)*0.62;
+    z=(su*Math.sin(v)+cu*Math.sin(2*v))*0.62;
+  }else if(name==="boy"){
+    return boyPoint(u,v);
+  }else throw new Error("unknown surface "+name);
+  return[x,y,z];
+}
+// Bryant–Kusner 參數化：w = v·e^{iu}（v=r∈[0,1]），複數運算
+function boyPoint(theta,r){
+  // 複數以 [re,im] 表示
+  function mul(a,b){return[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]];}
+  function add(a,b){return[a[0]+b[0],a[1]+b[1]];}
+  function sub(a,b){return[a[0]-b[0],a[1]-b[1]];}
+  function div(a,b){var d=b[0]*b[0]+b[1]*b[1]||1e-12;return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d];}
+  function powC(a,n){var o=[1,0];for(var i=0;i<n;i++)o=mul(o,a);return o;}
+  var w=[r*Math.cos(theta),r*Math.sin(theta)];
+  var w3=powC(w,3),w4=powC(w,4),w6=powC(w,6);
+  var denom=add(sub(w6,[1,0]),[Math.sqrt(5)*w3[0],Math.sqrt(5)*w3[1]]); // w^6+√5 w^3−1
+  var g1c=div(mul(w,sub([1,0],w4)),denom);
+  var g2c=div(mul(w,add([1,0],w4)),denom);
+  var g3c=div(add([1,0],w6),denom);
+  var g1=-1.5*g1c[1];           // −3/2 Im[ w(1−w⁴)/D ]
+  var g2=-1.5*g2c[0];           // −3/2 Re[ w(1+w⁴)/D ]
+  var g3=g3c[1]-0.5;            // Im[ (1+w⁶)/D ] − 1/2
+  var norm=g1*g1+g2*g2+g3*g3;
+  if(norm<1e-9)return[0,0,0];
+  var s=1.35/norm;              // P = g/|g|²，縮放至與其他曲面相近大小
+  return[g1*s,g3*s+1.35,g2*s]; // 平移置中（原參數化重心偏負），三重對稱軸朝上
+}
+// 數值法向量（中央差分）
+function surfaceNormal(name,u,v){
+  var dom=SURFACES[name];
+  var eu=(dom.u[1]-dom.u[0])*1e-4+1e-6,ev=(dom.v[1]-dom.v[0])*1e-4+1e-6;
+  var pu1=surfacePoint(name,u+eu,v),pu0=surfacePoint(name,u-eu,v);
+  var pv1=surfacePoint(name,u,v+ev),pv0=surfacePoint(name,u,v-ev);
+  var du=[pu1[0]-pu0[0],pu1[1]-pu0[1],pu1[2]-pu0[2]];
+  var dv=[pv1[0]-pv0[0],pv1[1]-pv0[1],pv1[2]-pv0[2]];
+  var n=[du[1]*dv[2]-du[2]*dv[1],du[2]*dv[0]-du[0]*dv[2],du[0]*dv[1]-du[1]*dv[0]];
+  var len=Math.hypot(n[0],n[1],n[2]);
+  if(len<1e-12)return[0,0,1];
+  return[n[0]/len,n[1]/len,n[2]/len];
+}
+// 建立網格：(nu+1)×(nv+1) 頂點、nu×nv 四邊形面
+function buildMesh(name,nu,nv){
+  var dom=SURFACES[name],verts=[],faces=[],i,j;
+  for(j=0;j<=nv;j++)for(i=0;i<=nu;i++){
+    var u=dom.u[0]+(dom.u[1]-dom.u[0])*i/nu;
+    var v=dom.v[0]+(dom.v[1]-dom.v[0])*j/nv;
+    verts.push(surfacePoint(name,u,v));
+  }
+  function id(i,j){return j*(nu+1)+i;}
+  for(j=0;j<nv;j++)for(i=0;i<nu;i++){
+    faces.push({idx:[id(i,j),id(i+1,j),id(i+1,j+1),id(i,j+1)],iu:i,iv:j});
+  }
+  return{verts:verts,faces:faces,nu:nu,nv:nv};
+}
+// 螞蟻：沿莫比烏斯帶 v=0.30 的「車道」走，s 為累計圈數
+var ANT_V=0.30;
+function antState(s){
+  var u=TAU*s;
+  var pos=surfacePoint("mobius",u,ANT_V);
+  var normal=surfaceNormal("mobius",u,ANT_V);
+  var ahead=surfacePoint("mobius",u+0.05,ANT_V);
+  var heading=[ahead[0]-pos[0],ahead[1]-pos[1],ahead[2]-pos[2]];
+  var hl=Math.hypot(heading[0],heading[1],heading[2])||1;
+  heading=heading.map(function(c){return c/hl;});
+  var loop=Math.floor(s);
+  return{pos:pos,normal:normal,heading:heading,loop:loop,
+    flipped:(loop%2===1),u:u};
+}
+
+/* ---------- UI 狀態與渲染 ---------- */
+function $(id){return document.getElementById(id);}
+var state={surf:"mobius",nu:64,nv:16,zoom:1,wire:false,checker:true,
+  rotX:-0.55,rotY:0.6,spin:false,ant:false,antS:0,antSpeed:0.6};
+var cv=$("cv"),ctx=cv&&cv.getContext?cv.getContext("2d"):null;
+var meshCache=null,meshKey="";
+function getMesh(){
+  var key=state.surf+"_"+state.nu+"_"+state.nv;
+  if(key!==meshKey){meshCache=buildMesh(state.surf,state.nu,state.nv);meshKey=key;}
+  return meshCache;
+}
+function rotate(p){
+  var cx=Math.cos(state.rotX),sx=Math.sin(state.rotX);
+  var cy=Math.cos(state.rotY),sy=Math.sin(state.rotY);
+  var y1=p[1]*cx-p[2]*sx,z1=p[1]*sx+p[2]*cx;      // 繞 X
+  var x2=p[0]*cy+z1*sy,z2=-p[0]*sy+z1*cy;          // 繞 Y（畫面深度）
+  return[x2,y1,z2];
+}
+function project(p){
+  var W=cv.width,H=cv.height;
+  var sc=Math.min(W,H)*0.30*state.zoom;
+  var persp=1/(1-p[2]*0.06);
+  return[W/2+p[0]*sc*persp,H/2-p[1]*sc*persp,p[2]];
+}
+var BASE_COLORS={mobius:[199,146,255],klein:[110,231,255],torus:[255,180,84],sphere:[120,220,160],boy:[255,130,170]};
+function draw(){
+  if(!ctx)return;
+  var W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  var mesh=getMesh();
+  var rot=mesh.verts.map(rotate);
+  var light=[-0.45,0.75,0.5];
+  var ll=Math.hypot(light[0],light[1],light[2]);light=light.map(function(c){return c/ll;});
+  var faces=mesh.faces.map(function(f){
+    var pts=f.idx.map(function(i){return rot[i];});
+    var depth=pts.reduce(function(s,p){return s+p[2];},0)/4;
+    var d1=[pts[1][0]-pts[0][0],pts[1][1]-pts[0][1],pts[1][2]-pts[0][2]];
+    var d2=[pts[3][0]-pts[0][0],pts[3][1]-pts[0][1],pts[3][2]-pts[0][2]];
+    var n=[d1[1]*d2[2]-d1[2]*d2[1],d1[2]*d2[0]-d1[0]*d2[2],d1[0]*d2[1]-d1[1]*d2[0]];
+    var nl=Math.hypot(n[0],n[1],n[2])||1;n=n.map(function(c){return c/nl;});
+    var diff=Math.abs(n[0]*light[0]+n[1]*light[1]+n[2]*light[2]);
+    return{pts:pts,depth:depth,k:0.32+0.68*diff,iu:f.iu,iv:f.iv};
+  });
+  faces.sort(function(a,b){return a.depth-b.depth;}); // 遠（z 小）先畫
+  var base=BASE_COLORS[state.surf];
+  faces.forEach(function(f){
+    ctx.beginPath();
+    f.pts.forEach(function(p,i){var s=project(p);i?ctx.lineTo(s[0],s[1]):ctx.moveTo(s[0],s[1]);});
+    ctx.closePath();
+    if(state.wire){
+      ctx.strokeStyle="rgba(199,146,255,.55)";ctx.stroke();
+    }else{
+      var checkerDark=state.checker&&((Math.floor(f.iu/4)+f.iv)%2===0);
+      var mul=f.k*(checkerDark?0.62:1.05);
+      ctx.fillStyle="rgb("+base.map(function(c){return Math.max(0,Math.min(255,Math.round(c*mul)));}).join(",")+")";
+      ctx.fill();
+      ctx.strokeStyle="rgba(13,10,23,.25)";ctx.stroke();
+    }
+  });
+  if(state.ant&&state.surf==="mobius")drawAnt();
+}
+function drawAnt(){
+  var a=antState(state.antS);
+  var bodyP=rotate(a.pos);
+  var upEnd=rotate([a.pos[0]+a.normal[0]*0.34,a.pos[1]+a.normal[1]*0.34,a.pos[2]+a.normal[2]*0.34]);
+  var headEnd=rotate([a.pos[0]+a.heading[0]*0.30,a.pos[1]+a.heading[1]*0.30,a.pos[2]+a.heading[2]*0.30]);
+  var s=project(bodyP),su=project(upEnd),sh=project(headEnd);
+  // 法向量（螞蟻的「上」）
+  ctx.strokeStyle="#ffd166";ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(s[0],s[1]);ctx.lineTo(su[0],su[1]);ctx.stroke();
+  // 前進方向
+  ctx.strokeStyle="#51cf66";
+  ctx.beginPath();ctx.moveTo(s[0],s[1]);ctx.lineTo(sh[0],sh[1]);ctx.stroke();
+  ctx.lineWidth=1;
+  // 螞蟻本體（三節）
+  ctx.fillStyle="#1a1026";ctx.strokeStyle="#ffd166";
+  [[0,10],[0.55,7],[-0.55,8]].forEach(function(seg){
+    var cx=s[0]+(sh[0]-s[0])*seg[0]*0.7,cy=s[1]+(sh[1]-s[1])*seg[0]*0.7;
+    ctx.beginPath();ctx.arc(cx,cy,seg[1],0,TAU);ctx.fill();ctx.stroke();
+  });
+  ctx.fillStyle="#ffd166";ctx.font="bold 15px system-ui";
+  ctx.fillText("🐜 第 "+(a.loop+1)+" 圈"+(a.flipped?"（已翻面！）":""),s[0]+14,s[1]-14);
+}
+function updateFacts(){
+  var f=SURFACES[state.surf];
+  $("factTitle").textContent=f.name;
+  $("factDesc").textContent=f.desc;
+  $("fOrient").textContent=f.orientable?"是（雙側）":"否（單側）";
+  $("fBoundary").textContent=f.boundary;
+  $("fEuler").textContent=f.euler;
+  $("fGenus").textContent=f.genus;
+  $("paramEq").textContent=f.eq;
+  $("vNu").textContent=state.nu;$("vNv").textContent=state.nv;
+  $("vZoom").textContent=Math.round(state.zoom*100)+"%";
+  $("vAntSpeed").textContent=state.antSpeed.toFixed(1);
+}
+function refresh(){updateFacts();draw();}
+// 曲面切換
+Array.prototype.forEach.call(document.querySelectorAll(".surf"),function(btn){
+  btn.addEventListener("click",function(){
+    document.querySelectorAll(".surf").forEach(function(b){b.classList.remove("on");});
+    btn.classList.add("on");state.surf=btn.getAttribute("data-surf");refresh();
+  });
+});
+$("nu").addEventListener("input",function(){state.nu=parseInt(this.value,10);refresh();});
+$("nv").addEventListener("input",function(){state.nv=parseInt(this.value,10);refresh();});
+$("zoom").addEventListener("input",function(){state.zoom=parseInt(this.value,10)/100;refresh();});
+$("antSpeed").addEventListener("input",function(){state.antSpeed=parseInt(this.value,10)/10;updateFacts();});
+$("wireBtn").addEventListener("click",function(){state.wire=!state.wire;this.classList.toggle("on",state.wire);draw();});
+$("checker").addEventListener("change",function(){state.checker=this.checked;draw();});
+// 拖曳旋轉 + 滾輪縮放
+var dragging=false,lastX=0,lastY=0;
+if(cv){
+  cv.addEventListener("pointerdown",function(e){dragging=true;lastX=e.clientX;lastY=e.clientY;
+    if(cv.setPointerCapture)try{cv.setPointerCapture(e.pointerId);}catch(_){}});
+  cv.addEventListener("pointermove",function(e){
+    if(!dragging)return;
+    state.rotY+=(e.clientX-lastX)*0.008;
+    state.rotX+=(e.clientY-lastY)*0.008;
+    state.rotX=Math.max(-1.5,Math.min(1.5,state.rotX));
+    lastX=e.clientX;lastY=e.clientY;draw();
+  });
+  cv.addEventListener("pointerup",function(){dragging=false;});
+  cv.addEventListener("pointercancel",function(){dragging=false;});
+  cv.addEventListener("wheel",function(e){
+    e.preventDefault();
+    state.zoom=Math.max(0.5,Math.min(1.8,state.zoom*(e.deltaY<0?1.08:0.93)));
+    $("zoom").value=Math.round(state.zoom*100);refresh();
+  },{passive:false});
+}
+// 動畫迴圈（自動旋轉 / 螞蟻）
+var rafOn=false,lastT=0;
+function loop(ts){
+  if(!state.spin&&!state.ant){rafOn=false;return;}
+  var dt=Math.min(0.05,(ts-lastT)/1000||0.016);lastT=ts;
+  if(state.spin)state.rotY+=dt*0.7;
+  if(state.ant){
+    var before=Math.floor(state.antS);
+    state.antS+=dt*state.antSpeed;
+    var after=Math.floor(state.antS);
+    if(after!==before){
+      var a=antState(state.antS);
+      $("antMsg").textContent=a.flipped
+        ?"🐜 螞蟻走完第 "+after+" 圈回到起點位置——但牠在帶子的「另一側」，法向量（黃線）反向了！這證明莫比烏斯帶只有一面。再走一圈才會復原。"
+        :"🐜 螞蟻走完第 "+after+" 圈，回到原始側面與方向。單側曲面需要走兩圈才算真正回家。";
+    }
+  }
+  draw();
+  if(window.requestAnimationFrame)requestAnimationFrame(loop);
+}
+function ensureLoop(){
+  if(!rafOn&&window.requestAnimationFrame){rafOn=true;lastT=performance.now();requestAnimationFrame(loop);}
+}
+$("spinBtn").addEventListener("click",function(){
+  state.spin=!state.spin;this.classList.toggle("on",state.spin);ensureLoop();
+});
+$("antBtn").addEventListener("click",function(){
+  state.ant=!state.ant;this.classList.toggle("on",state.ant);
+  if(state.ant){
+    if(state.surf!=="mobius"){
+      state.surf="mobius";
+      document.querySelectorAll(".surf").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-surf")==="mobius");});
+      refresh();
+    }
+    $("antMsg").textContent="🐜 螞蟻出發！黃線是牠的「上」（曲面法向量），綠線是前進方向。注意走完一圈後黃線指向哪裡。";
+    ensureLoop();
+  }else{
+    $("antMsg").textContent="提示：拖曳畫布旋轉視角；滾輪／雙指縮放。";
+    draw();
+  }
+});
+refresh();
+window.__app={SURFACES:SURFACES,surfacePoint:surfacePoint,surfaceNormal:surfaceNormal,
+  buildMesh:buildMesh,antState:antState,boyPoint:boyPoint,state:state,ANT_V:ANT_V,TAU:TAU};
+})();
+</script>
+</body>
+</html>
